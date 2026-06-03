@@ -1,0 +1,303 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique @db.VarChar(50)
+  password  String   @db.VarChar(255)
+  realName  String?  @db.VarChar(50)
+  phone     String?  @db.VarChar(20)
+  email     String?  @db.VarChar(100)
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  roles     Role[]
+
+  @@map("sys_user")
+}
+
+model Role {
+  id          Int    @id @default(autoincrement())
+  name        String @unique @db.VarChar(50)
+  description String? @db.VarChar(100)
+  users       User[]
+
+  @@map("sys_role")
+}
+
+model Patient {
+  id                  Int      @id @default(autoincrement())
+  name                String   @db.VarChar(50)
+  gender              String?  @db.VarChar(20)
+  birthDate           DateTime? @map("birth_date")
+  idCard              String?  @unique @db.VarChar(18) @map("id_card")
+  phone               String?  @db.VarChar(20)
+  address             String?  @db.VarChar(200)
+  contactName         String?  @db.VarChar(50) @map("contact_name")
+  contactPhone        String?  @db.VarChar(20) @map("contact_phone")
+  contactRelation     String?  @db.VarChar(50) @map("contact_relation")
+  medicalInsuranceNo  String?  @db.VarChar(20) @map("medical_insurance_no")
+  remark              String?  @db.VarChar(500)
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+  tasks               FollowUpTask[]
+  groupMembers        PatientGroupMember[]
+  tags                PatientTag[]
+  surveyTasks         SurveyTask[]
+  callRecords         CallRecord[]
+  educationLogs       HealthEducationLog[]
+
+  @@map("patient")
+}
+
+model FollowUpPlan {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(200)
+  description  String?   @db.VarChar(500)
+  planType     String    @default("REGULAR") @db.VarChar(20) @map("plan_type")
+  method       String    @default("PHONE") @db.VarChar(20)
+  startDate    DateTime  @map("start_date")
+  endDate      DateTime  @map("end_date")
+  frequencyDays Int?     @map("frequency_days")
+  department   String?   @db.VarChar(50)
+  disease      String?   @db.VarChar(50)
+  surgery      String?   @db.VarChar(100)
+  medication   String?   @db.VarChar(100)
+  status       String    @default("DRAFT") @db.VarChar(20)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  tasks        FollowUpTask[]
+
+  @@map("followup_plan")
+}
+
+model FollowUpTask {
+  id            Int       @id @default(autoincrement())
+  planId        Int       @map("plan_id")
+  patientId     Int       @map("patient_id")
+  scheduledDate DateTime  @map("scheduled_date")
+  completedDate DateTime? @map("completed_date")
+  status        String    @default("PENDING") @db.VarChar(20)
+  result        String?   @db.VarChar(20)
+  notes         String?   @db.VarChar(2000)
+  operator      String?   @db.VarChar(50)
+  abnormal      Boolean   @default(false)
+  abnormalReason String?  @db.VarChar(500) @map("abnormal_reason")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  plan          FollowUpPlan @relation(fields: [planId], references: [id])
+  patient       Patient      @relation(fields: [patientId], references: [id])
+
+  @@map("followup_task")
+}
+
+model FormTemplate {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(200)
+  description String?  @db.VarChar(500)
+  formType    String   @default("FOLLOW_UP") @db.VarChar(20) @map("form_type")
+  scoringEnabled Boolean @default(false) @map("scoring_enabled")
+  totalScore  Int?     @map("total_score")
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  questions   FormQuestion[]
+
+  @@map("form_template")
+}
+
+model FormQuestion {
+  id          Int      @id @default(autoincrement())
+  templateId  Int      @map("template_id")
+  title       String   @db.VarChar(500)
+  questionType String  @db.VarChar(20) @map("question_type")
+  sortOrder   Int?     @map("sort_order")
+  required    Boolean  @default(true)
+  score       Int?
+  defaultValue String? @db.VarChar(500) @map("default_value")
+  options     FormOption[]
+  template    FormTemplate @relation(fields: [templateId], references: [id])
+
+  @@map("form_question")
+}
+
+model FormOption {
+  id             Int     @id @default(autoincrement())
+  questionId     Int     @map("question_id")
+  label          String  @db.VarChar(500)
+  value          String? @db.VarChar(100)
+  sortOrder      Int?    @map("sort_order")
+  score          Int?
+  abnormal       Boolean @default(false)
+  abnormalPrompt String? @db.VarChar(500) @map("abnormal_prompt")
+  question       FormQuestion @relation(fields: [questionId], references: [id])
+
+  @@map("form_option")
+}
+
+// ========== 满意度调查 ==========
+
+model SurveyPlan {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(200)
+  description String?  @db.VarChar(500)
+  method      String   @default("PHONE") @db.VarChar(20)
+  startDate   DateTime @map("start_date")
+  endDate     DateTime @map("end_date")
+  department  String?  @db.VarChar(50)
+  disease     String?  @db.VarChar(50)
+  status      String   @default("DRAFT") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  tasks       SurveyTask[]
+
+  @@map("survey_plan")
+}
+
+model SurveyTask {
+  id            Int       @id @default(autoincrement())
+  planId        Int       @map("plan_id")
+  patientId     Int       @map("patient_id")
+  scheduledDate DateTime  @map("scheduled_date")
+  completedDate DateTime? @map("completed_date")
+  status        String    @default("PENDING") @db.VarChar(20)
+  result        String?   @db.VarChar(20)
+  notes         String?   @db.VarChar(2000)
+  operator      String?   @db.VarChar(50)
+  abnormal      Boolean   @default(false)
+  abnormalReason String?  @db.VarChar(500) @map("abnormal_reason")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  plan          SurveyPlan @relation(fields: [planId], references: [id])
+  patient       Patient    @relation(fields: [patientId], references: [id])
+
+  @@map("survey_task")
+}
+
+// ========== 呼叫系统 ==========
+
+model CallRecord {
+  id          Int      @id @default(autoincrement())
+  patientId   Int?     @map("patient_id")
+  callType    String   @db.VarChar(20) @map("call_type")
+  direction   String   @db.VarChar(20)
+  phone       String?  @db.VarChar(20)
+  duration    Int?
+  recordingUrl String? @db.VarChar(500) @map("recording_url")
+  notes       String?  @db.VarChar(2000)
+  operator    String?  @db.VarChar(50)
+  category    String?  @db.VarChar(50)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  patient     Patient?  @relation(fields: [patientId], references: [id])
+
+  @@map("call_record")
+}
+
+model CallKnowledge {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(200)
+  content     String   @db.VarChar(2000)
+  category    String?  @db.VarChar(50)
+  keywords    String?  @db.VarChar(500)
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("call_knowledge")
+}
+
+// ========== 患者分组 ==========
+
+model PatientGroup {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(200)
+  description String?  @db.VarChar(500)
+  criteria    String?  @db.VarChar(500)
+  managedBy   String?  @db.VarChar(50) @map("managed_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  members     PatientGroupMember[]
+
+  @@map("patient_group")
+}
+
+model PatientGroupMember {
+  id       Int @id @default(autoincrement())
+  groupId  Int @map("group_id")
+  patientId Int @map("patient_id")
+
+  group    PatientGroup @relation(fields: [groupId], references: [id])
+  patient  Patient      @relation(fields: [patientId], references: [id])
+
+  @@unique(fields: [groupId, patientId])
+  @@map("patient_group_member")
+}
+
+model PatientTag {
+  id        Int      @id @default(autoincrement())
+  patientId Int      @map("patient_id")
+  name      String   @db.VarChar(50)
+  status    String   @default("ACTIVE") @db.VarChar(20)
+  remark    String?  @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  patient   Patient  @relation(fields: [patientId], references: [id])
+
+  @@map("patient_tag")
+}
+
+// ========== 病种管理 ==========
+
+model Disease {
+  id              Int      @id @default(autoincrement())
+  name            String   @db.VarChar(100)
+  department      String?  @db.VarChar(50)
+  description     String?  @db.VarChar(500)
+  followUpMethod  String?  @db.VarChar(20) @map("follow_up_method")
+  frequencyDays   Int?     @map("frequency_days")
+  enabled         Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("disease")
+}
+
+// ========== 健康宣教 ==========
+
+model HealthEducation {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(200)
+  content     String   @db.VarChar(5000)
+  category    String?  @db.VarChar(50)
+  sendMethod  String   @default("SMS") @db.VarChar(20) @map("send_method")
+  status      String   @default("DRAFT") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  logs        HealthEducationLog[]
+
+  @@map("health_education")
+}
+
+model HealthEducationLog {
+  id               Int      @id @default(autoincrement())
+  educationId      Int      @map("education_id")
+  patientId        Int      @map("patient_id")
+  sendMethod       String   @db.VarChar(20) @map("send_method")
+  sendStatus       String   @default("PENDING") @db.VarChar(20) @map("send_status")
+  sentAt           DateTime? @map("sent_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  education        HealthEducation @relation(fields: [educationId], references: [id])
+  patient          Patient         @relation(fields: [patientId], references: [id])
+
+  @@map("health_education_log")
+}
